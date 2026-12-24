@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class Native {
+
     private static final Map<Class<?>, ValueLayout> TYPES = Map.of(
             int.class, ValueLayout.JAVA_INT,
             long.class, ValueLayout.JAVA_LONG,
@@ -25,14 +26,14 @@ public final class Native {
 
     public static <T> T load(String library, Class<T> api) {
         if (!api.isInterface()) {
-            throw new IllegalArgumentException("Ожидался интерфейс: " + api.getName());
+            throw new IllegalArgumentException("Expected an interface: " + api.getName());
         }
 
         SymbolLookup lookup;
         try {
             lookup = SymbolLookup.libraryLookup(library, Arena.ofAuto());
         } catch (IllegalArgumentException | UnsatisfiedLinkError e) {
-            throw new IllegalArgumentException("Не удалось загрузить библиотеку " + library, e);
+            throw new IllegalArgumentException("Failed to load library " + library, e);
         }
 
         var linker = Linker.nativeLinker();
@@ -45,7 +46,7 @@ public final class Native {
             var annotation = method.getAnnotation(NativeName.class);
             String name = annotation == null ? method.getName() : annotation.value();
             var address = lookup.find(name).orElseThrow(() -> new IllegalArgumentException(
-                    "В библиотеке " + library + " нет функции " + name + " для " + method));
+                    "Function " + name + " not found in library " + library + " for method " + method));
             functions.put(method, linker.downcallHandle(address, signature));
         }
 
@@ -80,7 +81,7 @@ public final class Native {
     private static ValueLayout layout(Class<?> type, Method method) {
         var layout = TYPES.get(type);
         if (layout == null) {
-            throw new IllegalArgumentException("Неподдерживаемый тип " + type.getTypeName() + " в " + method);
+            throw new IllegalArgumentException("Unsupported type " + type.getTypeName() + " in " + method);
         }
         return layout;
     }
