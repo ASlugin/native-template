@@ -81,20 +81,35 @@ class NativeTest {
         assertTrue(error.getMessage().contains(EXAMPLE));
     }
 
+    @Test
+    void passesAsciiStrings() {
+        var strings = Native.load(EXAMPLE, Main.StringLibrary.class);
+        assertEquals(5L, strings.length("Hello"));
+        assertEquals(0L, strings.length(""));
+    }
+
+    @Test
+    void rejectsInvalidStrings() {
+        var strings = Native.load(EXAMPLE, Main.StringLibrary.class);
+        assertThrows(IllegalArgumentException.class, () -> strings.length("a\0b"));
+        assertThrows(IllegalArgumentException.class, () -> strings.length("caf\u00e9"));
+        assertThrows(IllegalArgumentException.class, () -> strings.length(null));
+    }
+
     interface BadParameter {
-        long ascii_length(String text);
+        long ascii_length(boolean text);
     }
 
     interface BadResult {
-        boolean read_value();
+        String read_value();
     }
 
     @Test
     void rejectsUnsupportedParameterAndReturnTypes() {
         var parameter = assertThrows(IllegalArgumentException.class, () -> Native.load(EXAMPLE, BadParameter.class));
-        assertTrue(parameter.getMessage().contains("String"));
+        assertTrue(parameter.getMessage().contains("boolean"));
         var result = assertThrows(IllegalArgumentException.class, () -> Native.load(EXAMPLE, BadResult.class));
-        assertTrue(result.getMessage().contains("boolean"));
+        assertTrue(result.getMessage().contains("String"));
     }
 
     @Test

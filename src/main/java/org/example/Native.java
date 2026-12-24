@@ -45,8 +45,10 @@ public final class Native {
             var signature = descriptor(method);
             var annotation = method.getAnnotation(NativeName.class);
             String name = annotation == null ? method.getName() : annotation.value();
-            var address = lookup.find(name).orElseThrow(() -> new IllegalArgumentException(
-                    "Function " + name + " not found in library " + library + " for method " + method));
+            var address = lookup.find(name)
+                .orElseThrow(() ->
+                    new IllegalArgumentException("Function " + name + " not found in library " + library + " for method " + method)
+                );
             functions.put(method, linker.downcallHandle(address, signature));
         }
 
@@ -62,16 +64,47 @@ public final class Native {
             if (method.isDefault()) {
                 return InvocationHandler.invokeDefault(proxy, method, args);
             }
-            return functions.get(method).invokeWithArguments(args);
+            var function = functions.get(method);
+            if (args != null) {
+                for (Object arg : args) {
+                    if (arg == null || arg instanceof String) {
+                        return invokeWithStrings(function, args);
+                    }
+                }
+            }
+            return function.invokeWithArguments(args);
         };
-        return api.cast(Proxy.newProxyInstance(api.getClassLoader(), new Class<?>[]{api}, handler));
+        return api.cast(Proxy.newProxyInstance(
+            api.getClassLoader(),
+            new Class<?>[]{api},
+            handler
+        ));
+    }
+
+    private static Object invokeWithStrings(MethodHandle function, Object[] args) throws Throwable {
+        try (Arena arena = Arena.ofConfined()) {
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] == null) {
+                    throw new IllegalArgumentException("String argument cannot be null");
+                }
+                if (args[i] instanceof String text) {
+                    if (text.chars().anyMatch(c -> c == 0 || c > 127)) {
+                        throw new IllegalArgumentException("Expected ASCII text without NUL characters");
+                    }
+                    args[i] = arena.allocateFrom(text);
+                }
+            }
+            return function.invokeWithArguments(args);
+        }
     }
 
     private static FunctionDescriptor descriptor(Method method) {
         var types = method.getParameterTypes();
         var arguments = new ValueLayout[types.length];
         for (int i = 0; i < types.length; i++) {
-            arguments[i] = layout(types[i], method);
+            arguments[i] = types[i] == String.class
+                ? ValueLayout.ADDRESS
+                : layout(types[i], method);
         }
         return method.getReturnType() == void.class
                 ? FunctionDescriptor.ofVoid(arguments)

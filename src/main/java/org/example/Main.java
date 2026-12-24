@@ -17,6 +17,11 @@ public class Main {
         int readValue();
     }
 
+    public interface StringLibrary {
+        @NativeName("ascii_length")
+        long length(String text);
+    }
+
     public static void main(String[] args) {
         String path = System.getProperty("example.library");
         System.out.println("Test library: " + path);
@@ -27,5 +32,8 @@ public class Main {
 
         example.storeValue(42);
         System.out.println("readValue() after storeValue(42) = " + example.readValue());
+
+        StringLibrary stringLibrary = Native.load(path, StringLibrary.class);
+        System.out.println("length(\"abc123\") = " + stringLibrary.length("abc123"));
     }
 }
